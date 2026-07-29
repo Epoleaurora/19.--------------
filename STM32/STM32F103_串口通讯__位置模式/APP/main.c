@@ -32,13 +32,13 @@
 #define DEADZONE         5
 
 /* PD 参数 */
-#define KP               0.8f    /* 比例: 偏差 → 转速 */
-#define KD               2.0f    /* 微分: 抑制超调 */
+#define KP               0.3f    /* 比例: 偏差 → 转速 */
+#define KD               1.0f    /* 微分: 抑制超调 */
 
 /* 电机限制 */
-#define MAX_RPM         200      /* 最高转速 */
+#define MAX_RPM         100      /* 最高转速 */
 #define MIN_RPM          10      /* 低于此直接停 (电机可能不转) */
-#define ACCEL            15      /* 加速度 */
+#define ACCEL             0      /* 加速度 (0=立即响应, 正反切换更快) */
 
 /* 时间参数 */
 #define CONTROL_INTERVAL_MS  10  /* 控制周期 10ms (100Hz) */
