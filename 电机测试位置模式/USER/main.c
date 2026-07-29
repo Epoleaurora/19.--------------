@@ -26,7 +26,7 @@ void Emm_V5_QPos_Control(uint8_t addr, int32_t clk);
 void Emm_V5_Stop_Now(uint8_t addr, bool snF);
 
 /* 电机地址 */
-#define ADDR    0x02
+#define ADDR    0x01
 
 int main(void)
 {
