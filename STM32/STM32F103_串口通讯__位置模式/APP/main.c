@@ -7,7 +7,7 @@
  *
  * 硬件:
  *   MaixCam UART4 (A21/A22) → STM32 USART3 (PB10/PB11)
- *   STM32   USART1 (PA9/PA10) → ZDT_MCE 电机 (地址 0x01)
+ *   STM32   USART1 (PA9/PA10) → ZDT_MCE 电机 (地址 0x02)
  *
  * 机械:
  *   水管中间支撑, 一端步进电机控制支架高度 → 控制水管倾斜角度
@@ -241,7 +241,7 @@ static void balance_tick(uint32_t now) {
     if (abs(error) <= DEADZONE) {
         prev_error = 0;
         if (!motors_stopped) {
-            motor_speed(0x01, 0, 0, ACCEL);
+            motor_speed(0x02, 0, 0, ACCEL);
             motors_stopped = 1;
         }
         return;
@@ -255,14 +255,14 @@ static void balance_tick(uint32_t now) {
     if (rpm > MAX_RPM) rpm = MAX_RPM;
     if (rpm < MIN_RPM) rpm = MIN_RPM;
 
-    motor_speed(0x01, dir, rpm, ACCEL);
+    motor_speed(0x02, dir, rpm, ACCEL);
     motors_stopped = 0;
 }
 
 static void check_timeout(uint32_t now) {
     if ((now - last_rx_time > RX_TIMEOUT_MS) && !motors_stopped) {
-        motor_speed(0x01, 0, 0, ACCEL);
-        motor_enable(0x01);   /* 使能保持, 防止自由落体 */
+        motor_speed(0x02, 0, 0, ACCEL);
+        motor_enable(0x02);   /* 使能保持, 防止自由落体 */
         motors_stopped = 1;
         target_valid = 0;
         prev_error = 0;
@@ -282,9 +282,9 @@ int main(void) {
     usart3_init(115200);     /* ← MaixCam */
 
     delay_ms(500);
-    motor_enable(0x01);      /* 使能电机 */
+    motor_enable(0x02);      /* 使能电机 */
     delay_ms(50);
-    motor_speed(0x01, 0, 0, ACCEL);  /* 初始停止 */
+    motor_speed(0x02, 0, 0, ACCEL);  /* 初始停止 */
 
     uint32_t now;
 
