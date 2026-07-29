@@ -17,10 +17,9 @@
 /* 电机地址 */
 #define MOTOR_ADDR      0x01
 
-/* 快速位置模式参数 (一次设置, 重复使用) */
-#define POS_VEL_RPM     300     /* 最高转速 */
-#define POS_ACCEL       10      /* 加速度 (0=立即, 越大越平滑) */
-#define POS_MODE        2       /* raF: 0=绝对, 1=增量, 2=相对当前位置 */
+/* 位置模式参数 (运行时可用 motor_set_speed_accel 修改) */
+static uint16_t POS_VEL_RPM = 300;   /* 最高转速 */
+static uint8_t  POS_ACCEL   = 10;    /* 加速度 */
 #define POS_SYNC        0       /* snF: 0=立即执行 */
 
 /* ========== 电机初始化 ========== */
@@ -29,12 +28,9 @@ void motor_pos_init(void)
 {
     /* 使能电机 */
     Emm_V5_En_Control(MOTOR_ADDR, true, 0);
-
-    /* 快速位置模式: 设运动参数 (后续 QPos_Control 复用) */
-    Emm_V5_Set_QPos_Params(MOTOR_ADDR, POS_VEL_RPM, POS_ACCEL, POS_MODE, POS_SYNC);
 }
 
-/* ========== 位置指令 ========== */
+/* ========== 位置指令 (改用完整位置模式, 和电机测试一致) ========== */
 
 void motor_move_to(int32_t delta_pulse)
 {
@@ -42,10 +38,14 @@ void motor_move_to(int32_t delta_pulse)
      * delta_pulse: 有符号脉冲数
      *   +    → 正转 (CW)
      *   -    → 反转 (CCW)
-     * 相对于电机当前位置 (raF=2)
      * 16 细分下 3200 脉冲 = 360°
+     * raF=1: 增量模式
      */
-    Emm_V5_QPos_Control(MOTOR_ADDR, delta_pulse);
+    uint8_t  dir    = (delta_pulse >= 0) ? 0 : 1;
+    uint32_t pulses = (delta_pulse >= 0) ? delta_pulse : -delta_pulse;
+
+    if (pulses > 0)
+        Emm_V5_Pos_Control(MOTOR_ADDR, dir, POS_VEL_RPM, POS_ACCEL, pulses, 1, POS_SYNC);
 }
 
 /* ========== 读取编码器实时位置 ========== */
@@ -105,6 +105,6 @@ void motor_disable(void)
 
 void motor_set_speed_accel(uint16_t rpm, uint8_t acc)
 {
-    /* 运行时改变速度/加速度, 不影响已设置的 raF/snF */
-    Emm_V5_Set_QPos_Params(MOTOR_ADDR, rpm, acc, POS_MODE, POS_SYNC);
+    POS_VEL_RPM  = rpm;  /* 更新速度, 下次 motor_move_to 生效 */
+    POS_ACCEL    = acc;
 }

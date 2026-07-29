@@ -38,7 +38,7 @@ I (..\LIB\STM32F10x_StdPeriph_Lib_V3.5.0\inc\stm32f10x_usart.h)(0x6A69790B)
 I (..\LIB\STM32F10x_StdPeriph_Lib_V3.5.0\inc\misc.h)(0x6A69790B)
 I (D:\51 keil\ARM\ARMCC\include\string.h)(0x588B8344)
 I (D:\51 keil\ARM\ARMCC\include\stdlib.h)(0x588B8344)
-F (..\..\APP\zdt_motor_cmd.c)(0x6A69AF2E)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ..\APP -I ..\BSP -I ..\CMSIS -I ..\LIB\STM32F10x_StdPeriph_Lib_V3.5.0\inc -I ..\DRIVERS -I ..\..\APP -I ..\..\USER-I"D:\51 keil\ARM\PACK\Keil\STM32F1xx_DFP\2.2.0\Device\Include"-D__UVISION_VERSION="538" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\zdt_motor_cmd.o --omf_browse .\objects\zdt_motor_cmd.crf --depend .\objects\zdt_motor_cmd.d)
+F (..\..\APP\zdt_motor_cmd.c)(0x6A6A131F)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ..\APP -I ..\BSP -I ..\CMSIS -I ..\LIB\STM32F10x_StdPeriph_Lib_V3.5.0\inc -I ..\DRIVERS -I ..\..\APP -I ..\..\USER-I"D:\51 keil\ARM\PACK\Keil\STM32F1xx_DFP\2.2.0\Device\Include"-D__UVISION_VERSION="538" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\zdt_motor_cmd.o --omf_browse .\objects\zdt_motor_cmd.crf --depend .\objects\zdt_motor_cmd.d)
 I (..\CMSIS\stm32f10x.h)(0x6A69790B)
 I (..\CMSIS\core_cm3.h)(0x6A69790B)
 I (D:\51 keil\ARM\ARMCC\include\stdint.h)(0x588B8344)
