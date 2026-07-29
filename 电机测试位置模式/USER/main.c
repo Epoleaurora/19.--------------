@@ -4,10 +4,10 @@
  * 纯电机测试, 不依赖 MaixCam / 视觉
  *
  * 逻辑:
- *   使能电机
+ *   编码器校准 → 使能
  *   → 正转 1 圈 (3200 脉冲 @ 16细分)
  *   → 等 2 秒
- *   → 反转 1 圈 (-3200 脉冲)
+ *   → 反转 1 圈 (3200 脉冲)
  *   → 等 2 秒
  *   → 循环
  */
@@ -19,36 +19,36 @@
 void board_init(void);
 void delay_ms(int32_t ms);
 
-/* Emm_V5 位置模式函数 */
+void Emm_V5_Trig_Encoder_Cal(uint8_t addr);
 void Emm_V5_En_Control(uint8_t addr, bool state, bool snF);
-void Emm_V5_Set_QPos_Params(uint8_t addr, uint16_t vel, uint8_t acc, uint8_t raF, bool snF);
-void Emm_V5_QPos_Control(uint8_t addr, int32_t clk);
-void Emm_V5_Stop_Now(uint8_t addr, bool snF);
+void Emm_V5_Pos_Control(uint8_t addr, uint8_t dir, uint16_t vel, uint8_t acc,
+                        uint32_t clk, uint8_t raF, bool snF);
 
-/* 电机地址 */
 #define ADDR    0x01
 
 int main(void)
 {
-    board_init();                /* USART1 @ 115200 */
-    delay_ms(500);               /* 等驱动器启动 */
+    board_init();
+    delay_ms(500);
 
-    /* 使能电机 */
+    /* 编码器校准 */
+    Emm_V5_Trig_Encoder_Cal(ADDR);
+    delay_ms(100);
+
+    /* 使能 */
     Emm_V5_En_Control(ADDR, true, 0);
-    delay_ms(50);
-
-    /* 快速位置模式: 速度 300rpm, 加速度 10, raF=2 (相对当前位置) */
-    Emm_V5_Set_QPos_Params(ADDR, 300, 10, 2, 0);
-    delay_ms(10);
+    delay_ms(100);
 
     while (1)
     {
-        /* 正转 1 圈 (3200 脉冲 = 360° @ 16细分) */
-        Emm_V5_QPos_Control(ADDR, 3200);
+        /* Pos_Control(addr, dir, vel, acc, pulse, raF, snF)
+         * dir: 0=CW, 非0=CCW
+         * raF: 1=增量模式
+         */
+        Emm_V5_Pos_Control(ADDR, 0, 300, 10, 3200, 1, 0);
         delay_ms(2000);
 
-        /* 反转 1 圈 */
-        Emm_V5_QPos_Control(ADDR, -3200);
+        Emm_V5_Pos_Control(ADDR, 1, 300, 10, 3200, 1, 0);
         delay_ms(2000);
     }
 }

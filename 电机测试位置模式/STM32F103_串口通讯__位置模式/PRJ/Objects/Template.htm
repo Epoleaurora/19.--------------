@@ -3,9 +3,9 @@
 <title>Static Call Graph - [.\Objects\Template.axf]</title></head>
 <body><HR>
 <H1>Static Call Graph for image .\Objects\Template.axf</H1><HR>
-<BR><P>#&#060CALLGRAPH&#062# ARM Linker, 5060528: Last Updated: Wed Jul 29 16:19:16 2026
+<BR><P>#&#060CALLGRAPH&#062# ARM Linker, 5060528: Last Updated: Wed Jul 29 16:30:24 2026
 <BR><P>
-<H3>Maximum Stack Usage =        108 bytes + Unknown(Cycles, Untraceable Function Pointers)</H3><H3>
+<H3>Maximum Stack Usage =        116 bytes + Unknown(Cycles, Untraceable Function Pointers)</H3><H3>
 Call chain for Maximum Stack Depth:</H3>
 main &rArr; board_init &rArr; usart_init &rArr; USART_Init &rArr; RCC_GetClocksFreq
 <P>
@@ -390,16 +390,16 @@ Global Symbols
 <BR>[Called By]<UL><LI><a href="#[46]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;main
 </UL>
 
-<P><STRONG><a name="[4e]"></a>Emm_V5_QPos_Control</STRONG> (Thumb, 44 bytes, Stack size 16 bytes, emm_v5.o(i.Emm_V5_QPos_Control))
-<BR><BR>[Stack]<UL><LI>Max Depth = 40<LI>Call Chain = Emm_V5_QPos_Control &rArr; usart_SendCmd &rArr; usart_SendByte
+<P><STRONG><a name="[4e]"></a>Emm_V5_Pos_Control</STRONG> (Thumb, 84 bytes, Stack size 32 bytes, emm_v5.o(i.Emm_V5_Pos_Control))
+<BR><BR>[Stack]<UL><LI>Max Depth = 56<LI>Call Chain = Emm_V5_Pos_Control &rArr; usart_SendCmd &rArr; usart_SendByte
 </UL>
 <BR>[Calls]<UL><LI><a href="#[4d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;usart_SendCmd
 </UL>
 <BR>[Called By]<UL><LI><a href="#[46]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;main
 </UL>
 
-<P><STRONG><a name="[4f]"></a>Emm_V5_Set_QPos_Params</STRONG> (Thumb, 58 bytes, Stack size 24 bytes, emm_v5.o(i.Emm_V5_Set_QPos_Params))
-<BR><BR>[Stack]<UL><LI>Max Depth = 48<LI>Call Chain = Emm_V5_Set_QPos_Params &rArr; usart_SendCmd &rArr; usart_SendByte
+<P><STRONG><a name="[4f]"></a>Emm_V5_Trig_Encoder_Cal</STRONG> (Thumb, 32 bytes, Stack size 8 bytes, emm_v5.o(i.Emm_V5_Trig_Encoder_Cal))
+<BR><BR>[Stack]<UL><LI>Max Depth = 32<LI>Call Chain = Emm_V5_Trig_Encoder_Cal &rArr; usart_SendCmd &rArr; usart_SendByte
 </UL>
 <BR>[Calls]<UL><LI><a href="#[4d]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;usart_SendCmd
 </UL>
@@ -530,13 +530,13 @@ Global Symbols
 <BR><BR>[Called By]<UL><LI><a href="#[2f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;USART1_IRQHandler
 </UL>
 
-<P><STRONG><a name="[46]"></a>main</STRONG> (Thumb, 92 bytes, Stack size 8 bytes, main.o(i.main))
-<BR><BR>[Stack]<UL><LI>Max Depth = 108<LI>Call Chain = main &rArr; board_init &rArr; usart_init &rArr; USART_Init &rArr; RCC_GetClocksFreq
+<P><STRONG><a name="[46]"></a>main</STRONG> (Thumb, 116 bytes, Stack size 16 bytes, main.o(i.main))
+<BR><BR>[Stack]<UL><LI>Max Depth = 116<LI>Call Chain = main &rArr; board_init &rArr; usart_init &rArr; USART_Init &rArr; RCC_GetClocksFreq
 </UL>
 <BR>[Calls]<UL><LI><a href="#[5f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;delay_ms
 <LI><a href="#[59]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;board_init
-<LI><a href="#[4f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;Emm_V5_Set_QPos_Params
-<LI><a href="#[4e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;Emm_V5_QPos_Control
+<LI><a href="#[4f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;Emm_V5_Trig_Encoder_Cal
+<LI><a href="#[4e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;Emm_V5_Pos_Control
 <LI><a href="#[4c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;Emm_V5_En_Control
 </UL>
 <BR>[Address Reference Count : 1]<UL><LI> entry9a.o(.ARM.Collect$$$$0000000B)
@@ -561,8 +561,8 @@ Global Symbols
 </UL>
 <BR>[Calls]<UL><LI><a href="#[62]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;usart_SendByte
 </UL>
-<BR>[Called By]<UL><LI><a href="#[4f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;Emm_V5_Set_QPos_Params
-<LI><a href="#[4e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;Emm_V5_QPos_Control
+<BR>[Called By]<UL><LI><a href="#[4f]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;Emm_V5_Trig_Encoder_Cal
+<LI><a href="#[4e]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;Emm_V5_Pos_Control
 <LI><a href="#[4c]">&gt;&gt;</a>&nbsp;&nbsp;&nbsp;Emm_V5_En_Control
 </UL>
 

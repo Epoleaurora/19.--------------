@@ -1,6 +1,6 @@
 Dependencies for Project 'STM32_UART_CMD', Target 'STM32_PUL_WHILE': (DO NOT MODIFY !)
 CompilerVersion: 5060528::V5.06 update 5 (build 528)::ARMCC
-F (..\..\USER\main.c)(0x6A69B735)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ..\APP -I ..\BSP -I ..\CMSIS -I ..\LIB\STM32F10x_StdPeriph_Lib_V3.5.0\inc -I ..\DRIVERS -I ..\..\USER-I"D:\51 keil\ARM\PACK\Keil\STM32F1xx_DFP\2.2.0\Device\Include"-D__UVISION_VERSION="538" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\main.o --omf_browse .\objects\main.crf --depend .\objects\main.d)
+F (..\..\USER\main.c)(0x6A69B9EF)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ..\APP -I ..\BSP -I ..\CMSIS -I ..\LIB\STM32F10x_StdPeriph_Lib_V3.5.0\inc -I ..\DRIVERS -I ..\..\USER-I"D:\51 keil\ARM\PACK\Keil\STM32F1xx_DFP\2.2.0\Device\Include"-D__UVISION_VERSION="538" -DSTM32F10X_MD -DUSE_STDPERIPH_DRIVER-o .\objects\main.o --omf_browse .\objects\main.crf --depend .\objects\main.d)
 I (..\CMSIS\stm32f10x.h)(0x6A69B599)
 I (..\CMSIS\core_cm3.h)(0x6A69B599)
 I (D:\51 keil\ARM\ARMCC\include\stdint.h)(0x588B8344)
