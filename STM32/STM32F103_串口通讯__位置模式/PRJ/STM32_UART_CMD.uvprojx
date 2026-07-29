@@ -340,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>USE_STDPERIPH_DRIVER</Define>
               <Undefine></Undefine>
-              <IncludePath>..\APP;..\BSP;..\CMSIS;..\LIB\STM32F10x_StdPeriph_Lib_V3.5.0\inc;..\DRIVERS</IncludePath>
+              <IncludePath>..\APP;..\BSP;..\CMSIS;..\LIB\STM32F10x_StdPeriph_Lib_V3.5.0\inc;..\DRIVERS;..\..\APP;..\..\USER</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -387,17 +387,32 @@
             <File>
               <FileName>main.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\APP\main.c</FilePath>
+              <FilePath>..\..\USER\main.c</FilePath>
+            </File>
+            <File>
+              <FileName>balance_control.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\APP\balance_control.c</FilePath>
+            </File>
+            <File>
+              <FileName>maixcam_uart_receive.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\APP\maixcam_uart_receive.c</FilePath>
+            </File>
+            <File>
+              <FileName>zdt_motor_cmd.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\APP\zdt_motor_cmd.c</FilePath>
+            </File>
+            <File>
+              <FileName>systick_timer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\APP\systick_timer.c</FilePath>
             </File>
             <File>
               <FileName>stm32f10x_conf.h</FileName>
               <FileType>5</FileType>
               <FilePath>..\APP\stm32f10x_conf.h</FilePath>
-            </File>
-            <File>
-              <FileName>stm32f10x_it.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\APP\stm32f10x_it.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -468,16 +483,6 @@
               <FileName>fifo.h</FileName>
               <FileType>5</FileType>
               <FilePath>..\DRIVERS\fifo.h</FilePath>
-            </File>
-            <File>
-              <FileName>delay.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\DRIVERS\delay.c</FilePath>
-            </File>
-            <File>
-              <FileName>delay.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\DRIVERS\delay.h</FilePath>
             </File>
           </Files>
         </Group>

@@ -1,4 +1,4 @@
-.\objects\main.o: ..\APP\main.c
+.\objects\main.o: ..\..\USER\main.c
 .\objects\main.o: ..\CMSIS\stm32f10x.h
 .\objects\main.o: ..\CMSIS\core_cm3.h
 .\objects\main.o: D:\51 keil\ARM\ARMCC\Bin\..\include\stdint.h

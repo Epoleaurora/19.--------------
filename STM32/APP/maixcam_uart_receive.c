@@ -1,11 +1,14 @@
 /**
- * MaixCam 串口接收 & 坐标解析
+ * MaixCam 串口接收 & P{xxx}V{xxx}C{x} 格式解析
  *
  * USART3 (PB10 TX, PB11 RX), 115200-8N1
- * 接收: X{xxx}Y{xxx}\n
+ * 接收: P{xxx}V{xxx}C{x}\n
+ *   P: 位置, 0.1mm (如 123 = 12.3mm)
+ *   V: 速度, 0.1mm/s
+ *   C: 置信度 0~9
+ *   丢失: P---V---C0\n
  *
- * 注意: USART3_IRQHandler 在 main.c 实现, 本模块只提供
- *       缓冲区定义和解析函数。
+ * USART3_IRQHandler 在 main.c 实现, 本模块提供缓冲区 + 解析函数
  */
 
 #include "stm32f10x.h"
@@ -17,6 +20,11 @@
 
 volatile uint8_t  rx_complete_flag = 0;
 volatile char     rx_parsed_buffer[RX_BUF_SIZE];
+
+/* 解析结果 */
+volatile int16_t  ball_pos    = 0;    /* 0.1mm */
+volatile int16_t  ball_vel    = 0;    /* 0.1mm/s */
+volatile uint8_t  ball_conf   = 0;    /* 0~9 */
 
 void maixcam_uart_init(uint32_t baud)
 {
@@ -54,13 +62,22 @@ void maixcam_uart_init(uint32_t baud)
     USART_Cmd(USART3, ENABLE);
 }
 
-int parse_coord(const char *buf, uint16_t *x, uint16_t *y)
+int parse_pvc(const char *buf, int16_t *pos, int16_t *vel, uint8_t *conf)
 {
-    const char *xp = strstr(buf, "X");
-    const char *yp = strstr(buf, "Y");
-    if (!xp || !yp) return 0;
-    if (xp[1] == '-') return 0;          /* X---Y--- */
-    *x = (uint16_t)atoi(xp + 1);
-    *y = (uint16_t)atoi(yp + 1);
+    /*
+     * 解析 P{xxx}V{xxx}C{x}
+     * 返回: 1=成功, 0=丢失/无效
+     */
+    const char *pp = strstr(buf, "P");
+    const char *vp = strstr(buf, "V");
+    const char *cp = strstr(buf, "C");
+    if (!pp || !vp || !cp) return 0;
+
+    /* P---V---C0 = 丢失信号 */
+    if (pp[1] == '-') return 0;
+
+    *pos  = (int16_t)atoi(pp + 1);
+    *vel  = (int16_t)atoi(vp + 1);
+    *conf = (uint8_t)atoi(cp + 1);
     return 1;
 }

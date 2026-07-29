@@ -1,16 +1,25 @@
 /**
- * 水管单轴平衡控制 — 主函数
+ * 水管单轴平衡控制 — 主函数 (达尔闻方案)
  *
  * 功能:
- *   1. 从 MaixCam (USART3) 接收 X{xxx}Y{xxx}\n 坐标
- *   2. 解析 X 坐标, 忽略 Y
- *   3. PD 控制 → ZDT 步进电机 (USART1) 调水管倾斜
+ *   1. 从 MaixCam (USART3) 接收 P{xxx}V{xxx}C{x}\n
+ *   2. PD + 速度前馈 → ZDT 闭环步进 (USART1) 位置模式
+ *   3. 定期读取编码器反馈
  *
  * 接线:
- *   USART1 (PA9 TX) → ZDT_MCE 驱动器 (115200)
+ *   USART1 (PA9 TX, PA10 RX) → ZDT 驱动器 (115200, 由 board.c 初始化)
  *   USART3 (PB11 RX) ← MaixCam UART4 TX (115200)
  *
- * 电机地址: 0x01
+ * 电机: 快速位置模式, raF=2 (相对当前位置)
+ *   16 细分下 3200 脉冲 = 360°
+ *
+ * Keil 项目需要添加的源文件:
+ *   USER\main.c
+ *   APP\balance_control.c
+ *   APP\maixcam_uart_receive.c
+ *   APP\zdt_motor_cmd.c
+ *   APP\systick_timer.c
+ * 并添加 include path: ..\..\APP; ..\..\USER
  */
 
 #include "stm32f10x.h"
@@ -29,22 +38,30 @@ uint32_t get_tick(void);
 /* --- MaixCam UART 接收 (maixcam_uart_receive.c) --- */
 extern volatile uint8_t  rx_complete_flag;
 extern volatile char     rx_parsed_buffer[32];
+extern volatile int16_t  ball_pos;
+extern volatile int16_t  ball_vel;
+extern volatile uint8_t  ball_conf;
 
 void maixcam_uart_init(uint32_t baud);
-int  parse_coord(const char *buf, uint16_t *x, uint16_t *y);
+int  parse_pvc(const char *buf, int16_t *pos, int16_t *vel, uint8_t *conf);
 
-/* --- ZDT 电机 (zdt_motor_cmd.c) --- */
-void motor_uart_init(uint32_t baud);
-void motor_enable(uint8_t addr);
-void motor_disable(uint8_t addr);
-void motor_speed(uint8_t addr, uint8_t dir, uint16_t rpm, uint8_t acc);
-void motor_stop(uint8_t addr);
+/* --- ZDT 电机 位置模式 (zdt_motor_cmd.c) --- */
+void motor_pos_init(void);
+void motor_move_to(int32_t delta_pulse);
+int  motor_read_pos(int32_t *pos_pulse);
+void motor_stop(void);
+void motor_enable(void);
+void motor_disable(void);
+void motor_set_speed_accel(uint16_t rpm, uint8_t acc);
 
 /* --- 平衡控制 (balance_control.c) --- */
-void update_target_x(uint16_t x, uint32_t now);
+void update_target(int16_t pos_01mm, int16_t vel_01mm, uint32_t now);
 void clear_target(void);
 void balance_tick(uint32_t now);
 void check_rx_timeout(uint32_t now);
+
+/* --- BSP (board.c, 初始化 USART1) --- */
+void board_init(void);
 
 
 /* ========== 中断服务 ========== */
@@ -60,13 +77,11 @@ void USART3_IRQHandler(void)
         uint8_t c = (uint8_t)(USART3->DR & 0xFF);
         USART_ClearITPendingBit(USART3, USART_IT_RXNE);
 
-        /* 换行结束一帧 */
         static volatile uint8_t rx_idx = 0;
         static volatile uint8_t rx_buffer[32];
 
         if (c == '\n') {
             rx_buffer[rx_idx] = '\0';
-            /* 复制到解析缓冲区 */
             for (uint8_t i = 0; i < 32; i++) {
                 rx_parsed_buffer[i] = (char)rx_buffer[i];
                 if (rx_parsed_buffer[i] == '\0') break;
@@ -80,58 +95,66 @@ void USART3_IRQHandler(void)
 }
 
 
-/* ========== GPIO 初始化 (仅用到的引脚) ========== */
-
-static void gpio_init(void)
-{
-    /* 使能 AFIO 时钟 (如需重映射) */
-    RCC_APB2PeriphClockCmd(RCC_APB2Periph_AFIO, ENABLE);
-}
-
-
 /* ========== 主函数 ========== */
 
 int main(void)
 {
-    NVIC_PriorityGroupConfig(NVIC_PriorityGroup_2);
-
-    timer_init();              /* SysTick 1ms */
-    gpio_init();
+    /*
+     * 初始化顺序:
+     *   1. BSP board_init → USART1 (电机) @ 115200, 中断+FIFO
+     *   2. timer_init    → SysTick 1ms
+     *   3. maixcam_uart_init → USART3 (MaixCam) @ 115200
+     */
+    board_init();            /* USART1 + NVIC + 时钟 */
+    timer_init();            /* SysTick 1ms */
     maixcam_uart_init(115200); /* USART3 ← MaixCam */
-    motor_uart_init(115200);   /* USART1 → ZDT 电机 */
+
     delay_ms(200);
 
-    motor_enable(0x01);
+    /* 使能电机 + 设快速位置参数 */
+    motor_pos_init();
     delay_ms(50);
-    motor_speed(0x01, 0, 0, 15);  /* 初始停在 0 速 */
+    motor_move_to(0);        /* 初始停在当前位置 */
     delay_ms(20);
 
-    /* 等待 MaixCam 启动, 暂时停车 */
-    motor_stop(0x01);
-
+    int32_t encoder_pos = 0;
     uint32_t now;
+    uint32_t last_encoder_read = 0;
 
     while (1) {
         now = get_tick();
 
-        /* 有新坐标? */
+        /* --- 解析 MaixCam 新坐标 --- */
         if (rx_complete_flag) {
             rx_complete_flag = 0;
 
-            uint16_t tx, ty;
-            if (parse_coord(rx_parsed_buffer, &tx, &ty)) {
-                /* 只取 X (水管长度方向) */
-                update_target_x(tx, now);
+            int16_t p, v;
+            uint8_t c;
+            if (parse_pvc((const char *)rx_parsed_buffer, &p, &v, &c)) {
+                if (c > 0) {
+                    ball_pos  = p;
+                    ball_vel  = v;
+                    ball_conf = c;
+                    update_target(p, v, now);
+                } else {
+                    clear_target();
+                }
             } else {
-                /* X---Y--- 丢失信号 */
                 clear_target();
             }
         }
 
-        /* PD 控制 (按 CONTROL_INTERVAL_MS 周期执行) */
+        /* --- 平衡控制 --- */
         balance_tick(now);
 
-        /* 超时停车保护 */
+        /* --- 超时停车 --- */
         check_rx_timeout(now);
+
+        /* --- 定期读取编码器反馈 (每 100ms) --- */
+        if (now - last_encoder_read >= 100) {
+            last_encoder_read = now;
+            motor_read_pos(&encoder_pos);
+            /* encoder_pos 可用于调试/日志, 控制暂时不使用 */
+        }
     }
 }

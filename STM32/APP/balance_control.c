@@ -1,16 +1,17 @@
 /**
- * 水管单轴平衡 — PD 控制
+ * 水管单轴平衡 — 位置模式 PD + 速度前馈
  *
- * 从 MaixCam 收到 X 坐标 → PD → ZDT 电机速度
- * 只控制 X 轴 (水管长度方向), Y 轴忽略
+ * 输入 (从 MaixCam):
+ *   ball_pos:  球位置, 0.1mm
+ *   ball_vel:  球速度, 0.1mm/s  (α-β 滤波后)
+ *   ball_conf: 置信度 0~9
  *
- * 控制逻辑:
- *   error = ball_x - CENTER_X
- *   output = error * KP + derror * KD
- *   output > 0 → 电机正转, < 0 → 反转
- *   |output| 限制在 MAX_RPM 以内
+ * 控制律 (达尔闻):
+ *   error_mm = (center - ball_pos) / 10
+ *   output_mm = Kp * error_mm - Kd * ball_vel_mms + Ki * integral
+ *   motor_pulse = output_mm * PULSE_PER_MM
  *
- * 死区: |error| <= DEADZONE 不响应 (防微抖)
+ * 死区: |error_mm| < DEADZONE_MM → 不动作
  * 超时: 收不到坐标超过 TIMEOUT_MS → 停车保持
  */
 
@@ -20,60 +21,68 @@
 
 /* ========== 配置 (根据实际调整) ========== */
 
-/* 图像中心: 相机分辨率一半.
- *   YOLO26 @ 1024x768 → 512
- *   如果换低分辨率模型, 改这里 */
-#define CENTER_X      512
+/* 水管中心位置 (球的目标位置), 单位 0.1mm
+ * 水管 ~250mm → 中心约 1250 (125.0mm)
+ * 跑起来后实测球平衡位置再修改 */
+#define CENTER_01MM     1250
 
-/* 死区: 球在中心 ± 像素内不动作 (防微抖) */
-#define DEADZONE        5
+/* 死区, 单位 mm */
+#define DEADZONE_MM      2.0f
 
-/* PD 参数 (先只调 P, D 抑制超调) */
-#define KP              0.8f
-#define KD              2.0f
+/* PD + I 参数 */
+#define KP              0.3f    /* 比例增益 (输出 mm / 误差 mm) */
+#define KD              0.5f    /* 微分增益 (用球速度, 非误差微分) */
+#define KI              0.02f   /* 积分增益 */
 
-/* 电机限制 */
-#define MAX_RPM        200      /* 最高转速 */
-#define MIN_RPM         10      /* 最低有效转速 (低于此直接停) */
-#define ACCEL           15      /* 加速度 */
+/* 积分限幅, 单位 mm */
+#define INTEGRAL_LIMIT  50.0f
 
-/* 时间参数 */
-#define CONTROL_INTERVAL_MS  10   /* 控制周期 (10ms = 100Hz) */
-#define RX_TIMEOUT_MS        300  /* 收不到坐标 300ms → 停车 */
+/* 输出限幅, 单位 mm (防止一步指令过大) */
+#define OUTPUT_LIMIT    20.0f
+
+/* 脉冲/毫米 标定
+ * 水管倾斜角度 → 球滚动距离的转换
+ * 装好机构后实测: 发 N 脉冲 → 球移动 M mm
+ * PULSE_PER_MM = N / M */
+#define PULSE_PER_MM    100     /* 先设一个值, 实测修正 */
+
+/* 控制周期 & 超时 */
+#define CONTROL_INTERVAL_MS  20   /* 20ms = 50Hz (匹配 MaixCam 发送) */
+#define RX_TIMEOUT_MS        300
 
 /* ========== 状态 ========== */
 
-static int16_t  prev_error = 0;
+static float    integral = 0.0f;
+static float    prev_error_mm = 0.0f;
 static uint32_t last_control_time = 0;
 static uint32_t last_rx_time = 0;
-static uint8_t  motors_stopped = 1;
 static uint8_t  target_valid = 0;
-static uint16_t target_x = 0;
+static uint8_t  motors_stopped = 1;
+static int16_t  current_ball_pos = 0;
+static int16_t  current_ball_vel = 0;
 
 /* 外部依赖 */
-extern uint32_t tick;
-extern void motor_speed(uint8_t addr, uint8_t dir, uint16_t rpm, uint8_t acc);
-extern void motor_stop(uint8_t addr);
-extern void motor_enable(uint8_t addr);
+extern void motor_move_to(int32_t delta_pulse);
+extern void motor_stop(void);
+extern void motor_enable(void);
 
 /* ========== 坐标更新 (串口解析后调用) ========== */
 
-void update_target_x(uint16_t x, uint32_t now)
+void update_target(int16_t pos_01mm, int16_t vel_01mm, uint32_t now)
 {
-    target_x = x;
+    current_ball_pos = pos_01mm;
+    current_ball_vel = vel_01mm;
     target_valid = 1;
     last_rx_time = now;
     motors_stopped = 0;
 }
-
-/* ========== 丢失信号 ========== */
 
 void clear_target(void)
 {
     target_valid = 0;
 }
 
-/* ========== PD 控制 Tick ========== */
+/* ========== 控制 Tick ========== */
 
 void balance_tick(uint32_t now)
 {
@@ -83,31 +92,46 @@ void balance_tick(uint32_t now)
         return;
 
     last_control_time = now;
-    target_valid = 0;   /* 每帧只控制一次, 等新坐标 */
+    target_valid = 0;
 
-    int16_t error = (int16_t)(target_x - CENTER_X);
-    int16_t derror = error - prev_error;
-    prev_error = error;
+    /* 误差 (mm) */
+    float error_mm = (float)(CENTER_01MM - current_ball_pos) / 10.0f;
 
-    /* 死区判断 */
-    if (abs(error) <= DEADZONE) {
-        prev_error = 0;
+    /* 球速度 (mm/s), 带符号 */
+    float vel_mms = (float)current_ball_vel / 10.0f;
+
+    /* 死区 */
+    if (error_mm > -DEADZONE_MM && error_mm < DEADZONE_MM) {
+        integral = 0.0f;
+        prev_error_mm = error_mm;
         if (!motors_stopped) {
-            motor_speed(0x01, 0, 0, ACCEL);
+            motor_move_to(0);
             motors_stopped = 1;
         }
         return;
     }
 
-    /* PD 计算 */
-    float out = error * KP + derror * KD;
-    uint16_t rpm = (uint16_t)((out > 0 ? out : -out) + 0.5f);
-    uint8_t dir = (out > 0) ? 1 : 0;   /* 方向根据实际接线调整 */
+    /* 积分 (带限幅) */
+    integral += error_mm * (CONTROL_INTERVAL_MS / 1000.0f);
+    if (integral > INTEGRAL_LIMIT)  integral = INTEGRAL_LIMIT;
+    if (integral < -INTEGRAL_LIMIT) integral = -INTEGRAL_LIMIT;
 
-    if (rpm > MAX_RPM) rpm = MAX_RPM;
-    if (rpm < MIN_RPM) rpm = MIN_RPM;
+    /* 达尔闻控制律: Kp*e - Kd*v + Ki*∫e (用球速度, 非误差微分) */
+    float output_mm = KP * error_mm - KD * vel_mms + KI * integral;
 
-    motor_speed(0x01, dir, rpm, ACCEL);
+    /* 输出限幅 (防止突变) */
+    if (output_mm > OUTPUT_LIMIT)  output_mm = OUTPUT_LIMIT;
+    if (output_mm < -OUTPUT_LIMIT) output_mm = -OUTPUT_LIMIT;
+
+    prev_error_mm = error_mm;
+
+    /* 转换到脉冲 (输出 mm * 脉冲/mm) */
+    int32_t pulse = (int32_t)(output_mm * PULSE_PER_MM);
+
+    /* 最小脉冲过滤 (防微振) */
+    if (abs(pulse) < 5) pulse = 0;
+
+    motor_move_to(pulse);
     motors_stopped = 0;
 }
 
@@ -116,10 +140,15 @@ void balance_tick(uint32_t now)
 void check_rx_timeout(uint32_t now)
 {
     if ((now - last_rx_time) > RX_TIMEOUT_MS && !motors_stopped) {
-        motor_speed(0x01, 0, 0, ACCEL);
-        motor_enable(0x01);    /* 使能保持, 不让管子自由落体 */
+        motor_move_to(0);
+        motor_enable();   /* 保持使能, 不让管子自由落体 */
         motors_stopped = 1;
         target_valid = 0;
-        prev_error = 0;
+        integral = 0.0f;
     }
 }
+
+/* ========== 运行中更新参数 (调试用) ========== */
+
+void balance_set_kp(float kp) { /* 外部运行时修改 KP */ (void)kp; }
+void balance_set_kd(float kd) { /* 外部运行时修改 KD */ (void)kd; }
