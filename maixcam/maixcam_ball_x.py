@@ -3,15 +3,16 @@ MaixCam2 — 水管钢珠检测 (YOLO11 版)
 
 流程:
   1. YOLO11 模型检测钢珠
-  2. 取球心 X 坐标
+  2. 取球心 X 坐标 (像素)
   3. α-β 滤波器 (位置+速度平滑)
-  4. pixel → mm 标定
-  5. 串口输出 P{xxx}V{xxx}C{x}\\n
+  4. 串口输出 P{xxx}V{xxx}C{x}\\n
 
 串口输出 (UART4) 格式:
   P{xxx}V{xxx}C{x}\\n
-  例: P0123V0045C9\\n   位置 12.3cm, 速度 4.5cm/s, 置信度 9
-       P---V---C0\\n     未检测到
+  例: P320V045C9\\n   像素X=320, 速度45px/s, 置信度9
+       P---V---C0\\n   未检测到
+
+STM32 以 320 为中心, 球偏右→CW升高管口→球向左滚
 
 接线:
   MaixCam A21(TX4) → STM32 PB11(RX3)
@@ -33,8 +34,8 @@ IOU_TH  = 0.45
 ALPHA = 0.5    # 位置置信度 (0~1, 越大越跟随测量)
 BETA  = 0.2    # 速度置信度 (0~1, 越大速度响应越快)
 
-# 像素→厘米标定
-# 水管实际 ~25cm, 画面中约占 N px → 安装后实测修改
+# 像素→厘米标定 (不再使用, 直接发像素坐标)
+# 保留变量仅用于调试显示
 PX_PER_CM = 12.0
 
 # 串口
@@ -136,8 +137,8 @@ while not app.need_exit():
     # --- YOLO 检测 ---
     objs = detector.detect(img, conf_th=CONF_TH, iou_th=IOU_TH)
 
-    pos_01mm = 0
-    vel_01mm = 0
+    pos_px = 0
+    vel_px = 0
     conf = 0
     ball_cx = -1
     ball_cy = -1
@@ -157,7 +158,7 @@ while not app.need_exit():
         break  # 只取第一个检测结果
 
     if conf > 0:
-        # 像素位置 → cm → 0.1mm
+        # 直接发像素坐标, 不做 cm/mm 转换
         dt_frame = (now - last_detect_time) / 1000.0
         if dt_frame < 0.001 or dt_frame > 0.1:
             dt_frame = 0.02
@@ -166,14 +167,11 @@ while not app.need_exit():
         ab.update(ball_cx, dt_frame)
         x_filt, v_filt, valid = ab.get()
 
-        pos_cm = x_filt / PX_PER_CM
-        vel_cm_s = v_filt / PX_PER_CM
-        pos_01mm = int(pos_cm * 10)
-        vel_01mm = int(abs(vel_cm_s) * 10)
-        if pos_01mm > 999:
-            pos_01mm = 999
-        if vel_01mm > 999:
-            vel_01mm = 999
+        pos_px = int(x_filt)
+        vel_px = int(abs(v_filt))
+        if pos_px > 639: pos_px = 639
+        if pos_px < 0:   pos_px = 0
+        if vel_px > 999: vel_px = 999
 
         last_detect_time = now
 
@@ -181,7 +179,7 @@ while not app.need_exit():
     if now - last_tx_time >= TX_INTERVAL_MS:
         last_tx_time = now
         if conf > 0 and (now - last_detect_time) < NO_TARGET_TIMEOUT_MS:
-            send_coord(pos_01mm, vel_01mm, conf)
+            send_coord(pos_px, vel_px, conf)
         else:
             send_coord(0, 0, 0)
             ab.reset()
@@ -189,7 +187,7 @@ while not app.need_exit():
     # --- 调试信息 ---
     info = f"FPS:{fps_display:.0f} C:{conf}"
     if conf > 0:
-        info += f" P:{pos_01mm} V:{vel_01mm}"
+        info += f" P:{pos_px} V:{vel_px}"
     img.draw_string(4, 4, info, color=image.COLOR_GREEN, scale=1)
 
     disp.show(img)
