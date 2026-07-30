@@ -13,7 +13,6 @@
  * 控制律:
  *   error_px = ball_pos - CENTER          (球偏右为正)
  *   output_px = Kp*e - Kd*vel + Ki*∫e
- *   motor_pulse = output_px * PULSE_PER_PX
  *
  *   球偏右 → error>0 → output>0 → CW → 管口升高 → 球向左滚 → 回中点
  *   球偏左 → error<0 → output<0 → CCW → 管口降低 → 球向右滚 → 回中点
@@ -29,18 +28,18 @@
 #define CENTER_PX       320
 
 /* 死区, 单位 像素 */
-#define DEADZONE_PX      2.0f
+#define DEADZONE_PX      5.0f
 
 /* PD + I 参数 */
-#define KP              0.25f
-#define KD              0.8f
-#define KI              0.02f
+#define KP              0.20f
+#define KD              0.08f
+#define KI              0.00f
 
 #define INTEGRAL_LIMIT  50.0f
-#define OUTPUT_LIMIT    20.0f
+#define OUTPUT_LIMIT    35.0f
 
-/* 脉冲/像素 标定 (实测修正) */
-#define PULSE_PER_PX    8
+/* PD output unit: motor pulses relative to the level reference. */
+
 
 #define CONTROL_INTERVAL_MS  20
 #define RX_TIMEOUT_MS        300
@@ -48,7 +47,6 @@
 /* ========== 状态 ========== */
 
 static float    integral = 0.0f;
-static float    prev_error_px = 0.0f;
 static uint32_t last_control_time = 0;
 static uint32_t last_rx_time = 0;
 static uint8_t  target_valid = 0;
@@ -56,7 +54,7 @@ static uint8_t  motors_stopped = 1;
 static int16_t  current_ball_pos = 0;
 static int16_t  current_ball_vel = 0;
 
-extern void motor_move_to(int32_t delta_pulse);
+extern void motor_set_target_pulse(int32_t target_pulse);
 extern void motor_stop(void);
 extern void motor_enable(void);
 
@@ -95,9 +93,8 @@ void balance_tick(uint32_t now)
     /* 死区 */
     if (error_px > -DEADZONE_PX && error_px < DEADZONE_PX) {
         integral = 0.0f;
-        prev_error_px = error_px;
         if (!motors_stopped) {
-            motor_move_to(0);
+            motor_set_target_pulse(0);
             motors_stopped = 1;
         }
         return;
@@ -114,13 +111,11 @@ void balance_tick(uint32_t now)
     if (output_px > OUTPUT_LIMIT)  output_px = OUTPUT_LIMIT;
     if (output_px < -OUTPUT_LIMIT) output_px = -OUTPUT_LIMIT;
 
-    prev_error_px = error_px;
-
     /* 像素 → 脉冲 */
-    int32_t pulse = (int32_t)(output_px * PULSE_PER_PX);
-    if (abs(pulse) < 5) pulse = 0;
+    int32_t pulse = (int32_t)output_px;
+    if (abs(pulse) < 2) pulse = 0;
 
-    motor_move_to(pulse);
+    motor_set_target_pulse(pulse);
     motors_stopped = 0;
 }
 
@@ -129,7 +124,7 @@ void balance_tick(uint32_t now)
 void check_rx_timeout(uint32_t now)
 {
     if ((now - last_rx_time) > RX_TIMEOUT_MS && !motors_stopped) {
-        motor_move_to(0);
+        motor_set_target_pulse(0);
         motor_enable();
         motors_stopped = 1;
         target_valid = 0;
