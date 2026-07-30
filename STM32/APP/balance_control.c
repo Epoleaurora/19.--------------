@@ -106,7 +106,7 @@ void balance_tick(uint32_t now)
     if (integral < -INTEGRAL_LIMIT) integral = -INTEGRAL_LIMIT;
 
     /* 达尔闻控制律 */
-    float output_px = KP * error_px - KD * vel_px + KI * integral;
+    float output_px = KP * error_px + KD * vel_px + KI * integral;
 
     if (output_px > OUTPUT_LIMIT)  output_px = OUTPUT_LIMIT;
     if (output_px < -OUTPUT_LIMIT) output_px = -OUTPUT_LIMIT;
