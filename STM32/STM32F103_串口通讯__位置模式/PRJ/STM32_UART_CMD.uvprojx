@@ -395,6 +395,11 @@
               <FilePath>..\..\APP\balance_control.c</FilePath>
             </File>
             <File>
+              <FileName>debug_uart.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\APP\debug_uart.c</FilePath>
+            </File>
+            <File>
               <FileName>maixcam_uart_receive.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\APP\maixcam_uart_receive.c</FilePath>

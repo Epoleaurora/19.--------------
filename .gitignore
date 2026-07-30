@@ -1,0 +1,11 @@
+# Keil build outputs
+**/PRJ/Objects/
+**/PRJ/Listings/
+**/PRJ/RTE/
+
+# Keil per-user state and programmer logs
+**/*.uvguix.*
+**/PRJ/JLinkLog.txt
+
+# Local verification logs
+*_keil_build.log

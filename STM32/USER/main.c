@@ -8,6 +8,7 @@
  *
  * 接线:
  *   USART1 (PA9 TX, PA10 RX) → ZDT 驱动器 (115200, 由 board.c 初始化)
+ *   USART2 (PA2 TX, PA3 RX)  ↔ PC USB-TTL (115200, 在线调参)
  *   USART3 (PB11 RX) ← MaixCam UART4 TX (115200)
  *
  * 电机: 快速位置模式, raF=2 (相对当前位置)
@@ -26,6 +27,8 @@
 #include <stdint.h>
 #include <string.h>
 #include <stdlib.h>
+#include "balance_control.h"
+#include "debug_uart.h"
 
 /* ========== 引入模块 ========== */
 
@@ -41,6 +44,7 @@ extern volatile char     rx_parsed_buffer[32];
 extern volatile int16_t  ball_pos;
 extern volatile int16_t  ball_vel;
 extern volatile uint8_t  ball_conf;
+volatile uint32_t vision_reject_count = 0;
 
 void maixcam_uart_init(uint32_t baud);
 int  parse_pvc(const char *buf, int16_t *pos, int16_t *vel, uint8_t *conf);
@@ -54,14 +58,77 @@ void motor_enable(void);
 void motor_disable(void);
 void motor_set_speed_accel(uint16_t rpm, uint8_t acc);
 
-/* --- 平衡控制 (balance_control.c) --- */
-void update_target(int16_t pos_01mm, int16_t vel_01mm, uint32_t now);
-void clear_target(void);
-void balance_tick(uint32_t now);
-void check_rx_timeout(uint32_t now);
-
 /* --- BSP (board.c, 初始化 USART1) --- */
 void board_init(void);
+
+/* ========== 视觉输入防跳变 ========== */
+
+#define VISION_MIN_CONF          4
+#define VISION_MAX_STEP_PX      30
+#define VISION_PENDING_MATCH_PX 10
+#define VISION_CONFIRM_FRAMES    3
+#define VISION_MAX_ABS_VEL     600
+
+static uint8_t vision_filter_valid = 0;
+static int16_t vision_last_pos = 0;
+static int16_t vision_pending_pos = 0;
+static uint8_t vision_pending_count = 0;
+
+static int vision_accept_sample(int16_t pos, int16_t vel, uint8_t conf,
+                                int16_t *accepted_pos, int16_t *accepted_vel)
+{
+    int32_t step;
+    int32_t pending_delta;
+
+    if (conf < VISION_MIN_CONF) {
+        vision_reject_count++;
+        return 0;
+    }
+
+    if (vel > VISION_MAX_ABS_VEL) vel = VISION_MAX_ABS_VEL;
+    if (vel < -VISION_MAX_ABS_VEL) vel = -VISION_MAX_ABS_VEL;
+
+    if (!vision_filter_valid) {
+        vision_filter_valid = 1;
+        vision_last_pos = pos;
+        vision_pending_count = 0;
+        *accepted_pos = pos;
+        *accepted_vel = vel;
+        return 1;
+    }
+
+    step = (int32_t)pos - vision_last_pos;
+    if (step < 0) step = -step;
+
+    if (step <= VISION_MAX_STEP_PX) {
+        vision_last_pos = pos;
+        vision_pending_count = 0;
+        *accepted_pos = pos;
+        *accepted_vel = vel;
+        return 1;
+    }
+
+    pending_delta = (int32_t)pos - vision_pending_pos;
+    if (pending_delta < 0) pending_delta = -pending_delta;
+    if (vision_pending_count > 0 &&
+        pending_delta <= VISION_PENDING_MATCH_PX) {
+        vision_pending_count++;
+    } else {
+        vision_pending_pos = pos;
+        vision_pending_count = 1;
+    }
+
+    if (vision_pending_count >= VISION_CONFIRM_FRAMES) {
+        vision_last_pos = pos;
+        vision_pending_count = 0;
+        *accepted_pos = pos;
+        *accepted_vel = vel;
+        return 1;
+    }
+
+    vision_reject_count++;
+    return 0;
+}
 
 
 /* ========== 中断服务 ========== */
@@ -104,19 +171,17 @@ int main(void)
      *   1. BSP board_init → USART1 (电机) @ 115200, 中断+FIFO
      *   2. timer_init    → SysTick 1ms
      *   3. maixcam_uart_init → USART3 (MaixCam) @ 115200
+     *   4. debug_uart_init → USART2 (PC 调参) @ 115200
      */
     board_init();            /* USART1 + NVIC + 时钟 */
     timer_init();            /* SysTick 1ms */
     maixcam_uart_init(115200); /* USART3 ← MaixCam */
+    debug_uart_init(115200); /* USART2 ↔ PC USB-TTL */
 
     delay_ms(200);
 
     /* 使能电机 + 设快速位置参数 */
     motor_pos_init();
-    delay_ms(50);
-    motor_set_zero_here();
-    delay_ms(20);
-    motor_set_target_pulse(0);
     uint32_t now;
 
     while (1) {
@@ -127,13 +192,15 @@ int main(void)
             rx_complete_flag = 0;
 
             int16_t p, v;
+            int16_t filtered_p, filtered_v;
             uint8_t c;
             if (parse_pvc((const char *)rx_parsed_buffer, &p, &v, &c)) {
-                if (c > 0) {
-                    ball_pos  = p;
-                    ball_vel  = v;
+                if (vision_accept_sample(p, v, c,
+                                         &filtered_p, &filtered_v)) {
+                    ball_pos  = filtered_p;
+                    ball_vel  = filtered_v;
                     ball_conf = c;
-                    update_target(p, v, now);
+                    update_target(filtered_p, filtered_v, now);
                 } else {
                     clear_target();
                 }
@@ -141,6 +208,9 @@ int main(void)
                 clear_target();
             }
         }
+
+        /* --- 处理在线调参命令并非阻塞发送遥测 --- */
+        debug_uart_task(now);
 
         /* --- 平衡控制 --- */
         balance_tick(now);
