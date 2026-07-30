@@ -1,4 +1,4 @@
-﻿"""
+"""
 MaixCam2 — 水管钢珠检测 (YOLO11 版)
 
 流程:
@@ -116,6 +116,7 @@ last_detect_time = 0
 
 # 取画面中心 X 作为目标位置 (水管轴线中心)
 center_x = detector.input_width() / 2
+center_y = detector.input_height() / 2
 
 print(f"[YOLO] 分辨率: {detector.input_width()}x{detector.input_height()}")
 print(f"[YOLO] 中心 X: {center_x:.0f}")
@@ -185,6 +186,12 @@ while not app.need_exit():
         else:
             send_coord(0, 0, 0)
             ab.reset()
+
+    # --- 参考线 ---
+    img.draw_line(0, int(center_y), detector.input_width() - 1, int(center_y),
+                  color=image.COLOR_GREEN, thickness=1)
+    img.draw_circle(int(center_x), int(center_y), 4,
+                    color=image.COLOR_YELLOW, thickness=2)
 
     # --- 调试信息 ---
     info = f"FPS:{fps_display:.0f} C:{conf}"
