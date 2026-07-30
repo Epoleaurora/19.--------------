@@ -32,8 +32,8 @@
 #define DEADZONE_PX      2.0f
 
 /* PD + I 参数 */
-#define KP              0.3f
-#define KD              0.5f
+#define KP              0.25f
+#define KD              0.8f
 #define KI              0.02f
 
 #define INTEGRAL_LIMIT  50.0f

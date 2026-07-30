@@ -1,4 +1,4 @@
-"""
+﻿"""
 MaixCam2 — 水管钢珠检测 (YOLO11 版)
 
 流程:
@@ -168,10 +168,12 @@ while not app.need_exit():
         x_filt, v_filt, valid = ab.get()
 
         pos_px = int(x_filt)
-        vel_px = int(abs(v_filt))
+        # Keep signed velocity: PD damping must oppose both left and right motion.
+        vel_px = int(v_filt)
         if pos_px > 639: pos_px = 639
         if pos_px < 0:   pos_px = 0
-        if vel_px > 999: vel_px = 999
+        if vel_px > 999:  vel_px = 999
+        if vel_px < -999: vel_px = -999
 
         last_detect_time = now
 
