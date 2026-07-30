@@ -110,11 +110,11 @@ Keil 工程：
 
 `https://github.com/Epoleaurora/19.--------------.git`
 
-当前协作分支为 `agent/ball-balance-v2-cleanup`。仓库已只保留上述一个 Keil
+当前协作分支为 `agent/ball-balance-v2-cleanup`，并已推送到 `origin`。仓库已只保留上述一个 Keil
 工程；历史目录 `电机测试位置模式/` 已从协作分支移除。旧本地仓库在删除前已创建
-安全提交 `a920ac3`，因此源码和文档可以回退。当前尚未推送分支或创建草稿 PR，
-原因是本机 `gh` 的 `tong-2024` 登录令牌已失效，需要重新执行
-`gh auth login -h github.com`。
+安全提交 `a920ac3`，因此源码和文档可以回退。当前尚未创建草稿 PR：GitHub 应用
+创建 PR 时返回 `403 Resource not accessible by integration`，同时本机 `gh` 的
+`tong-2024` 登录令牌已失效。重新执行 `gh auth login -h github.com` 后可继续创建。
 
 旧目录 `C:\Users\Sn50C\Desktop\电赛备份文件\张大头电机` 暂时保留作为安全备份。
 其中原型工作区 `STM32_串口通讯__位置模式` 不应在仍被当前会话占用时递归删除；
@@ -547,7 +547,7 @@ MHOLD 150
 29. 不要覆盖用户已有的脏工作区修改。
 30. 不要把 Keil `Objects/`、`Listings/`、个人 `.uvguix.*` 当成核心源码提交。
 31. 后续开发应打开“张大头电机_协作版”作为仓库根目录，不要回到旧的多工程嵌套目录继续修改。
-32. `origin` 和协作分支已经建立，但在 `git push` 成功和 PR URL 实际生成前，不要声称已经推送或创建草稿 PR。
+32. `origin` 和协作分支已建立并推送，但在 PR URL 实际生成前，不要声称已经创建草稿 PR。
 
 ---
 
@@ -567,8 +567,8 @@ MHOLD 150
 - [ ] 车辆运动扰动补偿。
 - [ ] 视频保存。
 - [ ] 共享 ChatGPT 正文合并。
-- [x] 本地 GitHub 同源协作分支建立，重复旧 Keil 工程移除。
-- [ ] 推送协作分支并创建草稿 PR。
+- [x] GitHub 同源协作分支建立并推送，重复旧 Keil 工程移除。
+- [ ] 重新登录 `gh` 并创建草稿 PR。
 
 ---
 
