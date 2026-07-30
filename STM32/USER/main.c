@@ -47,8 +47,8 @@ int  parse_pvc(const char *buf, int16_t *pos, int16_t *vel, uint8_t *conf);
 
 /* --- ZDT 电机 位置模式 (zdt_motor_cmd.c) --- */
 void motor_pos_init(void);
-void motor_move_to(int32_t delta_pulse);
-int  motor_read_pos(int32_t *pos_pulse);
+void motor_set_zero_here(void);
+void motor_set_target_pulse(int32_t target_pulse);
 void motor_stop(void);
 void motor_enable(void);
 void motor_disable(void);
@@ -114,12 +114,10 @@ int main(void)
     /* 使能电机 + 设快速位置参数 */
     motor_pos_init();
     delay_ms(50);
-    motor_move_to(0);        /* 初始停在当前位置 */
+    motor_set_zero_here();
     delay_ms(20);
-
-    int32_t encoder_pos = 0;
+    motor_set_target_pulse(0);
     uint32_t now;
-    uint32_t last_encoder_read = 0;
 
     while (1) {
         now = get_tick();
@@ -149,12 +147,5 @@ int main(void)
 
         /* --- 超时停车 --- */
         check_rx_timeout(now);
-
-        /* --- 定期读取编码器反馈 (每 100ms) --- */
-        if (now - last_encoder_read >= 100) {
-            last_encoder_read = now;
-            motor_read_pos(&encoder_pos);
-            /* encoder_pos 可用于调试/日志, 控制暂时不使用 */
-        }
     }
 }
