@@ -14,8 +14,6 @@
 #include <stdbool.h>
 #include "Emm_V5.h"
 
-static int32_t last_target_pulse = 0;
-static uint8_t target_is_valid = 0;
 
 /* 电机地址 */
 #define MOTOR_ADDR      0x01
@@ -38,8 +36,6 @@ void motor_pos_init(void)
 void motor_set_zero_here(void)
 {
     Emm_V5_Reset_CurPos_To_Zero(MOTOR_ADDR);
-    last_target_pulse = 0;
-    target_is_valid = 1;
 }
 
 void motor_set_target_pulse(int32_t target_pulse)
@@ -47,12 +43,8 @@ void motor_set_target_pulse(int32_t target_pulse)
     uint8_t dir = (target_pulse >= 0) ? 0 : 1;
     uint32_t pulses = (target_pulse >= 0) ? target_pulse : -target_pulse;
 
-    if (target_is_valid && target_pulse == last_target_pulse) return;
-
     Emm_V5_Pos_Control(MOTOR_ADDR, dir, POS_VEL_RPM, POS_ACCEL,
                        pulses, true, POS_SYNC);
-    last_target_pulse = target_pulse;
-    target_is_valid = 1;
 }
 
 void motor_move_to(int32_t target_pulse)

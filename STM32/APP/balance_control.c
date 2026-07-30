@@ -31,12 +31,15 @@
 #define DEADZONE_PX      5.0f
 
 /* PD + I 参数 */
-#define KP              0.20f
+#define KP              0.15f
 #define KD              0.08f
-#define KI              0.00f
+#define KI              0.01f
 
-#define INTEGRAL_LIMIT  50.0f
+#define INTEGRAL_LIMIT  600.0f
 #define OUTPUT_LIMIT    35.0f
+
+/* Measured level offset. Positive values command CW at visual centre. */
+#define LEVEL_TRIM_PULSE 0.0f
 
 /* PD output unit: motor pulses relative to the level reference. */
 
@@ -90,23 +93,25 @@ void balance_tick(uint32_t now)
     /* 球速度 像素/秒 (带符号) */
     float vel_px = (float)current_ball_vel;
 
-    /* 死区 */
+    /*
+     * Within the position dead zone, stop adding integral but retain the
+     * accumulated correction.  Velocity damping remains active so the pipe
+     * can brake the ball before it crosses centre.
+     */
     if (error_px > -DEADZONE_PX && error_px < DEADZONE_PX) {
-        integral = 0.0f;
-        if (!motors_stopped) {
-            motor_set_target_pulse(0);
-            motors_stopped = 1;
-        }
-        return;
+        error_px = 0.0f;
     }
 
-    /* 积分 (带限幅) */
-    integral += error_px * (CONTROL_INTERVAL_MS / 1000.0f);
-    if (integral > INTEGRAL_LIMIT)  integral = INTEGRAL_LIMIT;
-    if (integral < -INTEGRAL_LIMIT) integral = -INTEGRAL_LIMIT;
+    /* Integrate only when it will not wind farther into the output limit. */
+    float output_px = LEVEL_TRIM_PULSE + KP * error_px + KD * vel_px + KI * integral;
+    if (!((output_px >= OUTPUT_LIMIT && error_px > 0.0f) ||
+          (output_px <= -OUTPUT_LIMIT && error_px < 0.0f))) {
+        integral += error_px * (CONTROL_INTERVAL_MS / 1000.0f);
+        if (integral > INTEGRAL_LIMIT)  integral = INTEGRAL_LIMIT;
+        if (integral < -INTEGRAL_LIMIT) integral = -INTEGRAL_LIMIT;
+    }
 
-    /* 达尔闻控制律 */
-    float output_px = KP * error_px + KD * vel_px + KI * integral;
+    output_px = LEVEL_TRIM_PULSE + KP * error_px + KD * vel_px + KI * integral;
 
     if (output_px > OUTPUT_LIMIT)  output_px = OUTPUT_LIMIT;
     if (output_px < -OUTPUT_LIMIT) output_px = -OUTPUT_LIMIT;
@@ -124,7 +129,7 @@ void balance_tick(uint32_t now)
 void check_rx_timeout(uint32_t now)
 {
     if ((now - last_rx_time) > RX_TIMEOUT_MS && !motors_stopped) {
-        motor_set_target_pulse(0);
+        motor_set_target_pulse((int32_t)LEVEL_TRIM_PULSE);
         motor_enable();
         motors_stopped = 1;
         target_valid = 0;
